@@ -23,6 +23,9 @@ use stdClass;
  * Lexa theme.
  * Primary navigation renderable.
  *
+ * Instead of copying the user menu code from Moodle core / Boost Union (which breaks with every major release),
+ * this class only post-processes the output of the parent implementation.
+ *
  * @package    theme_lexa
  * @copyright  2021 onwards Peter Dias
  * @copyright  2023 bdecent GmbH <https://bdecent.de>
@@ -35,232 +38,95 @@ class primary extends \theme_boost_union\output\navigation\primary {
     /**
      * Get/Generate the user menu.
      *
-     * Modifications compared to the original function:
-     * * Add a 'Set preferred language' link to the lang menu if the addpreferredlang setting is enabled in Boost Union.
-     *
-     * Note: If 'get_user_menu' in '\theme_boost_union\output\navigation\primary' then change this.
+     * Modifications compared to the parent function:
+     * * For guests and not logged in users, add the custom user menu items ($CFG->customusermenuitems),
+     *   except for links to the profile page, so that they are shown in the Lexa user menu panel.
      *
      * @param renderer_base $output
      * @return array
      */
     public function get_user_menu(renderer_base $output): array {
+        $usermenu = parent::get_user_menu($output);
 
-        // If not any Boost Union user menu modification is enabled.
-        // (This if-clause is already built in a way that we could add more Boost Union user menu modifications
-        // in the future).
-        $addpreferredlangsetting = get_config('theme_boost_union', 'addpreferredlang');
-        if (!isset($addpreferredlangsetting) || $addpreferredlangsetting == THEME_BOOST_UNION_SETTING_SELECT_NO) {
-            // Directly return the output of the parent function.  NOTE: This is a line change from Boost Union.
-            // It calls the 'parent' (in '\core\navigation\output\primary') instead.
-            return $this->core_get_user_menu($output);
-
-            // Otherwise, process the Boost Union user menu modifications.
-        } else {
-            // Get the output of the parent function.  NOTE: This is a line change from Boost Union.
-            // It calls the 'parent' (in '\core\navigation\output\primary') instead.
-            $parentoutput = $this->core_get_user_menu($output);
-
-            // If addpreferredlangsetting is enabled and if there are submenus in the output.
-            if ($addpreferredlangsetting == THEME_BOOST_UNION_SETTING_SELECT_YES &&
-                    array_key_exists('submenus', $parentoutput)) {
-                // Get the needle.
-                $needle = get_string('languageselector');
-
-                // Iterate over the submenus.
-                foreach ($parentoutput['submenus'] as $sm) {
-                    // Search the 'Language' submenu.
-                    if ($sm->title == $needle) {
-                        // Create and inject a divider node.
-                        $dividernode = [
-                            'title' => '####',
-                            'itemtype' => 'divider',
-                            'divider' => 1,
-                            'link' => '',
-                        ];
-                        $sm->items[] = $dividernode;
-
-                        // Create and inject the 'Set preferred language' link.
-                        $spfnode = [
-                            'title' => get_string('setpreferredlanglink', 'theme_boost_union'),
-                            'text' => get_string('setpreferredlanglink', 'theme_boost_union'),
-                            'link' => true,
-                            'isactive' => false,
-                            'url' => new \core\url('/user/language.php'),
-                        ];
-                        $sm->items[] = $spfnode;
-
-                        // No need to look further.
-                        break;
-                    }
-                }
+        if (array_key_exists('unauthenticateduser', $usermenu)) {
+            $items = self::get_unauthenticated_user_menu_items();
+            if (!empty($items)) {
+                $usermenu['items'] = $items;
             }
-
-            // Return the output.
-            return $parentoutput;
         }
+
+        return $usermenu;
     }
 
     /**
-     * Get/Generate the user menu.
+     * Get the custom user menu items for guests and not logged in users.
      *
-     * This is leveraging the data from user_get_user_navigation_info and the logic in $OUTPUT->user_menu().
+     * @return array Menu items as expected by core/user_action_menu_items or an empty array.
+     */
+    protected static function get_unauthenticated_user_menu_items(): array {
+        global $CFG;
+
+        if (empty($CFG->customusermenuitems)) {
+            return [];
+        }
+
+        // Remove the lines which link to the profile page as those make no sense for not logged in users.
+        $lines = [];
+        foreach (explode("\n", $CFG->customusermenuitems) as $line) {
+            $line = trim($line);
+            if ($line !== '' && !str_contains($line, 'profile.php')) {
+                $lines[] = $line;
+            }
+        }
+        if (empty($lines)) {
+            return [];
+        }
+
+        $navitems = self::convert_text_to_menu_items(implode("\n", $lines));
+
+        $custommenucount = 0;
+        foreach ($navitems as $item) {
+            if ($item->itemtype !== 'divider' && $item->itemtype !== 'invalid') {
+                $custommenucount++;
+            }
+        }
+        if ($custommenucount === 0) {
+            return [];
+        }
+
+        // Add a divider between the custom items and the guest hint / login link.
+        $divider = new stdClass();
+        $divider->itemtype = 'divider';
+        $navitems[] = $divider;
+
+        // Normalise the items for the template (in case the API does not set these flags itself).
+        return array_map(function ($item) {
+            $item->divider = $item->itemtype == 'divider';
+            $item->link = $item->itemtype == 'link';
+            if (!empty($item->pix)) {
+                $item->pixicon = $item->pix;
+                unset($item->pix);
+            }
+            return $item;
+        }, $navitems);
+    }
+
+    /**
+     * Convert the custom user menu text into menu items using the API of the running Moodle version.
      *
-     * Note: If 'get_user_menu' in '\core\navigation\output\primary' then change this.
-     *
-     * @param renderer_base $output
+     * @param string $text The menu items definition.
      * @return array
      */
-    public function core_get_user_menu(renderer_base $output): array {
-        global $CFG, $USER, $PAGE;
+    protected static function convert_text_to_menu_items(string $text): array {
+        global $CFG, $PAGE;
+
+        // Moodle 5.3+ (MDL-82650).
+        if (method_exists(\core\user::class, 'convert_text_to_menu_items')) {
+            return \core\user::convert_text_to_menu_items($text);
+        }
+
+        // Older versions.
         require_once($CFG->dirroot . '/user/lib.php');
-
-        $usermenudata = [];
-        $submenusdata = [];
-        $info = user_get_user_navigation_info($USER, $PAGE);
-        if (isset($info->unauthenticateduser)) {
-            $info->unauthenticateduser['content'] = get_string($info->unauthenticateduser['content']);
-            $info->unauthenticateduser['url'] = get_login_url();
-
-            // Start of additional code to '\core\navigation\output\primary' version of 'get_user_menu'.
-            if (!empty($CFG->customusermenuitems)) {
-                // Remove 'profile.php' if there.
-                $customusermenuitemslines = explode("\n", $CFG->customusermenuitems);
-                $customusermenuitems = [];
-                foreach ($customusermenuitemslines as $line) {
-                    $line = trim($line);
-                    if (!str_contains($line, 'profile.php')) {
-                        $customusermenuitems[] = $line;
-                    }
-                }
-                $customusermenuitems = implode("\n", $customusermenuitems);
-
-                $customitems = user_convert_text_to_menu_items($customusermenuitems, $PAGE);
-                $navitems = [];
-                $custommenucount = 0;
-                foreach ($customitems as $item) {
-                    $navitems[] = $item;
-                    if ($item->itemtype !== 'divider' && $item->itemtype !== 'invalid') {
-                        $custommenucount++;
-                    }
-                }
-                if ($custommenucount > 0) {
-                    // Only add a divider if we have customusermenuitems.
-                    $divider = new stdClass();
-                    $divider->itemtype = 'divider';
-                    $navitems[] = $divider;
-
-                    $modifiedarray = array_map(function($value) {
-                        $value->divider = $value->itemtype == 'divider';
-                        $value->link = $value->itemtype == 'link';
-                        if (isset($value->pix) && !empty($value->pix)) {
-                            $value->pixicon = $value->pix;
-                            unset($value->pix);
-                        }
-                        return $value;
-                    }, $navitems);
-                    $info->items = $modifiedarray;
-                }
-            }
-            // End of additional code to '\core\navigation\output\primary' version of 'get_user_menu'.
-
-            return (array) $info;
-        }
-
-        // Gather all the avatar data to be displayed in the user menu.
-        $usermenudata['avatardata'][] = [
-            'content' => $info->metadata['useravatar'],
-            'classes' => 'current',
-        ];
-        $usermenudata['userfullname'] = $info->metadata['realuserfullname'] ?? $info->metadata['userfullname'];
-
-        // Logged in as someone else.
-        if ($info->metadata['asotheruser']) {
-            $usermenudata['avatardata'][] = [
-                'content' => $info->metadata['realuseravatar'],
-                'classes' => 'realuser',
-            ];
-            $usermenudata['metadata'][] = [
-                'content' => get_string('loggedinas', 'moodle', $info->metadata['userfullname']),
-                'classes' => 'viewingas',
-            ];
-        }
-
-        // Gather all the meta data to be displayed in the user menu.
-        $metadata = [
-            'asotherrole' => [
-                'value' => 'rolename',
-                'class' => 'role role-##GENERATEDCLASS##',
-            ],
-            'userloginfail' => [
-                'value' => 'userloginfail',
-                'class' => 'loginfailures',
-            ],
-            'asmnetuser' => [
-                'value' => 'mnetidprovidername',
-                'class' => 'mnet mnet-##GENERATEDCLASS##',
-            ],
-        ];
-        foreach ($metadata as $key => $value) {
-            if (!empty($info->metadata[$key])) {
-                $content = $info->metadata[$value['value']] ?? '';
-                $generatedclass = strtolower(preg_replace('#[ ]+#', '-', trim($content)));
-                $customclass = str_replace('##GENERATEDCLASS##', $generatedclass, ($value['class'] ?? ''));
-                $usermenudata['metadata'][] = [
-                    'content' => $content,
-                    'classes' => $customclass,
-                ];
-            }
-        }
-
-        $modifiedarray = array_map(function($value) {
-            $value->divider = $value->itemtype == 'divider';
-            $value->link = $value->itemtype == 'link';
-            if (isset($value->pix) && !empty($value->pix)) {
-                $value->pixicon = $value->pix;
-                unset($value->pix);
-            }
-            return $value;
-        }, $info->navitems);
-
-        // Include the language menu as a submenu within the user menu.
-        $languagemenu = new \core\output\language_menu($PAGE);
-        $langmenu = $languagemenu->export_for_template($output);
-        if (!empty($langmenu)) {
-            $languageitems = $langmenu['items'];
-            // If there are available languages, generate the data for the the language selector submenu.
-            if (!empty($languageitems)) {
-                $langsubmenuid = uniqid();
-                // Generate the data for the link to language selector submenu.
-                $language = (object) [
-                    'itemtype' => 'submenu-link',
-                    'submenuid' => $langsubmenuid,
-                    'title' => get_string('language'),
-                    'divider' => false,
-                    'submenulink' => true,
-                ];
-
-                // Place the link before the 'Log out' menu item which is either the last item in the menu or
-                // second to last when 'Switch roles' is available.
-                $menuposition = count($modifiedarray) - 1;
-                if (has_capability('moodle/role:switchroles', $PAGE->context)) {
-                    $menuposition = count($modifiedarray) - 2;
-                }
-                array_splice($modifiedarray, $menuposition, 0, [$language]);
-
-                // Generate the data for the language selector submenu.
-                $submenusdata[] = (object)[
-                    'id' => $langsubmenuid,
-                    'title' => get_string('languageselector'),
-                    'items' => $languageitems,
-                ];
-            }
-        }
-
-        // Add divider before the last item.
-        $modifiedarray[count($modifiedarray) - 2]->divider = true;
-        $usermenudata['items'] = $modifiedarray;
-        $usermenudata['submenus'] = array_values($submenusdata);
-
-        return $usermenudata;
+        return user_convert_text_to_menu_items($text, $PAGE);
     }
 }

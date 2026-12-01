@@ -15,10 +15,19 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * Lexa theme.
- * Theme Boost Union - Drawers page layout.
+ * Lexa theme - Drawers page layout.
  *
- * This layoutfile is based on theme/boost/layout/drawers.php
+ * This layout file is a copy of theme/boost_union/layout/drawers.php (Boost Union MOODLE_503_STABLE, v5.3-r4).
+ * The untouched upstream copy is kept in drawers.php.upstream next to this file. When upgrading Boost Union,
+ * diff the new upstream file against drawers.php.upstream and carry the changes over to this file.
+ *
+ * Lexa modifications compared to the Boost Union layout file are marked with 'LEXA:' comments:
+ * * Use the Lexa primary navigation (custom user menu items for guests / not logged in users).
+ * * Add the 'landing' block region.
+ * * Add the 'notloggedin' body class.
+ * * Render theme_lexa/drawers instead of theme_boost/drawers.
+ *
+ * Boost Union modifications compared to theme/boost/layout/drawers.php:
  *
  * Modifications compared to this layout file:
  * * Include activity navigation
@@ -27,6 +36,7 @@
  * * Include scroll spy
  * * Include footnote
  * * Include static pages
+ * * Include accessibility pages
  * * Include Jvascript disabled hint
  * * Include advertisement tiles
  * * Include slider
@@ -40,7 +50,6 @@
  * @copyright 2022 Luca Bösch, BFH Bern University of Applied Sciences luca.boesch@bfh.ch
  * @copyright based on code from theme_boost by Bas Brands
  * @copyright 2024 G J Barnard.
- *              {@link https://gjbarnard.co.uk}
  * @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
@@ -49,14 +58,8 @@ defined('MOODLE_INTERNAL') || die();
 require_once($CFG->libdir . '/behat/lib.php');
 require_once($CFG->dirroot . '/course/lib.php');
 
-// Require own locallib.php.
+// Require Boost Union's locallib.php.
 require_once($CFG->dirroot . '/theme/boost_union/locallib.php');
-
-// Add activity navigation if the feature is enabled.
-$activitynavigation = get_config('theme_boost_union', 'activitynavigation');
-if ($activitynavigation == THEME_BOOST_UNION_SETTING_SELECT_YES) {
-    $PAGE->theme->usescourseindex = false;
-}
 
 // Add block button in editing mode.
 $addblockbutton = $OUTPUT->addblockbutton();
@@ -112,8 +115,12 @@ if (!$courseindex) {
     $courseindexopen = false;
 }
 
-$landingblockshtml = $OUTPUT->blocks('landing');
-$haslandingblocks = (strpos($landingblockshtml, 'data-block=') !== false || !empty($addblockbutton));
+// LEXA: Landing block region (only present on layouts which declare it in config.php).
+$haslandingregion = in_array('landing', $PAGE->blocks->get_regions());
+$landingblockshtml = $haslandingregion ? $OUTPUT->blocks('landing') : '';
+$haslandingblocks = $haslandingregion &&
+        (strpos($landingblockshtml, 'data-block=') !== false || !empty($addblockbutton));
+// LEXA: End.
 
 $forceblockdraweropen = $OUTPUT->firstview_fakeblocks();
 
@@ -125,13 +132,20 @@ if ($PAGE->has_secondary_navigation()) {
     $secondarynavigation = $moremenu->export_for_template($OUTPUT);
     $overflowdata = $PAGE->secondarynav->get_overflow_menu_data();
     if (!is_null($overflowdata)) {
-        $overflow = $overflowdata->export_for_template($OUTPUT);
+        $selectmenu = new \core\output\select_menu(
+            'tertiarynavigation',
+            $overflowdata->urls,
+            $overflowdata->selected,
+        );
+        $selectmenu->set_label($overflowdata->label, $overflowdata->labelattributes);
+        $overflow = $selectmenu->export_for_template($OUTPUT);
     }
 }
 
 // Load the navigation from boost_union primary navigation, the extended version of core primary navigation.
 // It includes the smart menus and menu items, for multiple locations.
-$primary = new theme_lexa\output\navigation\primary($PAGE);
+// LEXA: Use the Lexa subclass of the Boost Union primary navigation.
+$primary = new \theme_lexa\output\navigation\primary($PAGE);
 $renderer = $PAGE->get_renderer('core');
 $primarymenu = $primary->export_for_template($renderer);
 
@@ -139,17 +153,19 @@ $primarymenu = $primary->export_for_template($renderer);
 if (isset($primarymenu['includesmartmenu']) && $primarymenu['includesmartmenu'] == true) {
     $extraclasses[] = 'theme-boost-union-smartmenu';
 }
-if (isset($primarymenu['bottombar']) && !empty($primarymenu['includesmartmenu'])) {
-    $extraclasses[] = 'theme-boost-union-bottombar';
-}
+
 
 // Include the extra classes for the course index modification.
 require_once($CFG->dirroot . '/theme/boost_union/layout/includes/courseindex.php');
+
+// Include the extra classes for the section appearance modification.
+require_once($CFG->dirroot . '/theme/boost_union/layout/includes/sectionappearance.php');
 
 $buildregionmainsettings = !$PAGE->include_region_main_settings_in_header_actions() && !$PAGE->has_secondary_navigation();
 // If the settings menu will be included in the header then don't add it here.
 $regionmainsettingsmenu = $buildregionmainsettings ? $OUTPUT->region_main_settings_menu() : false;
 
+// LEXA: Add a body class for guests and not logged in users.
 if (!isloggedin() || isguestuser()) {
     $extraclasses[] = 'notloggedin';
 }
@@ -160,18 +176,28 @@ $bodyattributes = $OUTPUT->body_attributes($extraclasses); // In the original la
 $header = $PAGE->activityheader;
 $headercontent = $header->export_for_template($renderer);
 
+$coursefullname = $PAGE->course?->fullname ? format_string(
+    $PAGE->course->fullname,
+    true,
+    ['context' => context_course::instance($PAGE->course->id), 'escape' => false],
+) : '';
+$courseurl = $PAGE->course ? new \core\url('/course/view.php', ['id' => $PAGE->course->id]) : null;
+
 $templatecontext = [
     'sitename' => format_string($SITE->shortname, true, ['context' => context_course::instance(SITEID), "escape" => false]),
+    'coursefullname' => $coursefullname,
+    'courseurl' => $courseurl ? $courseurl->out(false) : null,
     'output' => $OUTPUT,
     'sidepreblocks' => $blockshtml,
     'hasblocks' => $hasblocks,
-    'landingblocks' => $landingblockshtml,
-    'haslandingblocks' => $haslandingblocks,
+    'landingblocks' => $landingblockshtml, // LEXA.
+    'haslandingblocks' => $haslandingblocks, // LEXA.
     'bodyattributes' => $bodyattributes,
     'courseindexopen' => $courseindexopen,
     'blockdraweropen' => $blockdraweropen,
     'courseindex' => $courseindex,
     'primarymoremenu' => $primarymenu['moremenu'],
+    'includesmartmenu' => !empty($primarymenu['includesmartmenu']),
     'secondarymoremenu' => $secondarynavigation ?: false,
     'mobileprimarynav' => $primarymenu['mobileprimarynav'],
     'usermenu' => $primarymenu['user'],
@@ -193,6 +219,9 @@ require_once($CFG->dirroot . '/theme/boost_union/layout/includes/blockregions.ph
 // Include the content for the back to top button.
 require_once($CFG->dirroot . '/theme/boost_union/layout/includes/backtotopbutton.php');
 
+// Include the content for the Boost Union footer buttons.
+require_once($CFG->dirroot . '/theme/boost_union/layout/includes/footerbuttons.php');
+
 // Include the content for the scrollspy.
 require_once($CFG->dirroot . '/theme/boost_union/layout/includes/scrollspy.php');
 
@@ -201,6 +230,9 @@ require_once($CFG->dirroot . '/theme/boost_union/layout/includes/footnote.php');
 
 // Include the template content for the static pages.
 require_once($CFG->dirroot . '/theme/boost_union/layout/includes/staticpages.php');
+
+// Include the template content for the accessibility pages.
+require_once($CFG->dirroot . '/theme/boost_union/layout/includes/accessibilitypages.php');
 
 // Include the template content for the footer button.
 require_once($CFG->dirroot . '/theme/boost_union/layout/includes/footer.php');
@@ -227,5 +259,15 @@ if ($PAGE->pagelayout == 'frontpage') {
 // Include the template content for the smart menus.
 require_once($CFG->dirroot . '/theme/boost_union/layout/includes/smartmenus.php');
 
-// Render drawers.mustache from theme_boost (which is overridden in theme_boost_union).
+// LEXA: Let BU MWP post-process the template context if present, but always render the Lexa drawers template
+// as the landing region only exists there.
+if (
+    \theme_boost_union\local\mwp::extension_present() == true &&
+        class_exists('\\local_boost_union_mwp\\local\\layouts') &&
+        method_exists('\\local_boost_union_mwp\\local\\layouts', 'postprocess_drawers_templatecontext')
+) {
+    $templatecontext = \local_boost_union_mwp\local\layouts::postprocess_drawers_templatecontext($templatecontext);
+}
+
+// LEXA: Render drawers.mustache from theme_lexa (based on theme_boost/drawers as overridden in theme_boost_union).
 echo $OUTPUT->render_from_template('theme_lexa/drawers', $templatecontext);

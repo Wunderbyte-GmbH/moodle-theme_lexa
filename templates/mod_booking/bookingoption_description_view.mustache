@@ -144,7 +144,7 @@
             <!-- Left Button -->
             <span class="spanhidemobile">
             {{#returnurl}}
-                <a href="{{returnurl}}" role="button" class="btn mr-auto d-flex justify-content-start align-items-center">
+                <a href="{{returnurl}}" role="button" class="btn me-auto d-flex justify-content-start align-items-center">
                     <i class="fa-solid fa-arrow-left smallericon" style="margin-right: 8px"></i>
                     {{#str}} back, mod_booking {{/str}}
                 </a>
@@ -152,7 +152,7 @@
             </span>
             <!-- Right Button -->
             {{#editurl}}
-                <a href="{{editurl}}" role="button" class="btn btn-light ml-auto">
+                <a href="{{editurl}}" role="button" class="btn btn-light ms-auto">
                     <i class="fa-solid fa-pen smallericon" style="margin-right: 8px"></i>
                     {{#str}} edit {{/str}}
                 </a>
@@ -175,10 +175,10 @@
             {{#attachments}}{{{.}}}{{/attachments}}
             {{> mod_booking/bookingoption_description_teachers }}
             {{#datesexist}}
-                <a class="collapseoptiondatesbutton" data-toggle="collapse" href="#collapseoptiondates" role="button" aria-expanded="false" aria-controls="collapseoptiondates">
-                    <i class="fa fa-calendar" aria-hidden="true"></i>&nbsp;{{#str}} dates, mod_booking {{/str}}...
+                <a class="collapseoptiondatesbutton" data-bs-toggle="collapse" href="#collapseoptiondates" role="button" aria-expanded="false" aria-controls="collapseoptiondates">
+                    <i class="fa-regular fa-calendar" aria-hidden="true"></i>&nbsp;{{#str}} dates, mod_booking {{/str}}...
                 </a>
-                <div id="collapseoptiondates" class="show list-group-item border-0 pl-0 pr-0">
+                <div id="collapseoptiondates" class="show list-group-item border-0 ps-0 pe-0">
                     <div class="list-group">
                         {{#dates}}
                             <div class="list-group-item">
@@ -186,7 +186,7 @@
                                     <b>{{{datestring}}}</b>
                                     {{#entitylink}}
                                         <div class="entity-for-optiondate-area">
-                                            <i class="fa fa-fw fa-map-marker" aria-hidden="true"></i>&nbsp;{{{.}}}
+                                            <i class="fa-solid fa-fw fa-location-dot" aria-hidden="true"></i>&nbsp;{{{.}}}
                                         </div>
                                     {{/entitylink}}
                                 </div>
@@ -215,7 +215,7 @@
                         {{#dayofweektime}}
                         <li>
                             <span>
-                                <i class="fa fa-fw fa-clock-o" aria-hidden="true"></i>
+                                <i class="fa-regular fa-fw fa-clock" aria-hidden="true"></i>
                             </span>
                             <span class="d-md-none">
                                 {{#str}} dayofweektime, mod_booking {{/str}}
@@ -229,7 +229,7 @@
                         {{#location}}
                         <li>
                             <span>
-                                <i class="fa fa-fw fa-map-marker" aria-hidden="true"></i>
+                                <i class="fa-solid fa-fw fa-location-dot" aria-hidden="true"></i>
                             </span>
                             <span class="d-md-none">
                                 {{#str}} location, mod_booking {{/str}}:
@@ -242,7 +242,7 @@
                         {{#institution}}
                         <li>
                             <span>
-                                <i class="fa fa-fw fa-building-o" aria-hidden="true"></i>
+                                <i class="fa-regular fa-fw fa-building" aria-hidden="true"></i>
                             </span>
                             <span class="d-md-none">
                                 {{#str}} institution, mod_booking {{/str}}:
@@ -255,7 +255,7 @@
                         {{#responsiblecontactuser}}
                         <li>
                             <span>
-                                <i class="fa fa-fw fa-user" aria-hidden="true"></i>
+                                <i class="fa-solid fa-fw fa-user" aria-hidden="true"></i>
                             </span>
                             <span>
                                 {{#str}} responsible, mod_booking {{/str}}: <a href="{{link}}" target="_blank">{{firstname}} {{lastname}}</a>
@@ -265,7 +265,7 @@
                         {{#bookingopeningtime}}
                         <li>
                             <span>
-                                <i class="fa fa-fw fa-forward" aria-hidden="true"></i>
+                                <i class="fa-solid fa-fw fa-forward" aria-hidden="true"></i>
                             </span>
                             <span>
                                 {{#str}} bookingopeningtime, mod_booking {{/str}}: {{{.}}}
@@ -275,7 +275,7 @@
                         {{#bookingclosingtime}}
                         <li>
                             <span>
-                                <i class="fa fa-fw fa-step-forward" aria-hidden="true"></i>
+                                <i class="fa-solid fa-fw fa-forward-step" aria-hidden="true"></i>
                             </span>
                             <span>
                                 {{#str}} bookingclosingtime, mod_booking {{/str}}: {{{.}}}
@@ -285,14 +285,14 @@
                         {{#bookinginformation}}
                         <li>
                             <div class="col-ap-availableplaces">
-                                <span><i class="fa fa-fw fa-ticket" aria-hidden="true"></i></span>
+                                <span><i class="fa-solid fa-fw fa-ticket" aria-hidden="true"></i></span>
                                 {{> booking/col_availableplaces }}
                             </div>
                         </li>
                         {{#minanswers}}
                         <li>
                             <div class="col-ap-minanswers">
-                                <span><i class="fa fa-fw fa-arrow-up" aria-hidden="true"></i></span>
+                                <span><i class="fa-solid fa-fw fa-arrow-up" aria-hidden="true"></i></span>
                                 {{#str}} minanswers, mod_booking {{/str}}: {{.}}
                             </div>
                         </li>
@@ -300,7 +300,7 @@
                         {{#canceluntil}}
                         <li>
                             <div class="col-ap-canceluntilinfo">
-                                <span><i class="fa fa-fw fa-sign-out" aria-hidden="true"></i></span>
+                                <span><i class="fa-solid fa-fw fa-right-from-bracket" aria-hidden="true"></i></span>
                                 {{#canstillbecancelled}}
                                     {{#str}}bookingoptioncanbecancelleduntil, mod_booking, {{canceluntil}}{{/str}}
                                 {{/canstillbecancelled}}
@@ -316,7 +316,7 @@
             </div>
                         {{#selflearningcourseshowdurationinfo}}
                 <div>
-                    <i class="fa fa-fw fa-clock-o" aria-hidden="true"></i>&nbsp;
+                    <i class="fa-regular fa-fw fa-clock" aria-hidden="true"></i>&nbsp;
                     {{^timeremaining}}
                         {{#str}}selflearningcoursedurationinfo, mod_booking, {{duration}}{{/str}}
                     {{/timeremaining}}
@@ -326,7 +326,7 @@
                 </div>
             {{/selflearningcourseshowdurationinfo}}
             {{#selflearningcourseshowdurationinfoexpired}}
-                <i class="fa fa-fw fa-clock-o" aria-hidden="true"></i>&nbsp;
+                <i class="fa-regular fa-fw fa-clock" aria-hidden="true"></i>&nbsp;
                 {{#str}} selflearningcoursetimeremaininginfoexpired, booking {{/str}}
             {{/selflearningcourseshowdurationinfoexpired}}
         </div>

@@ -37,7 +37,7 @@
 
 <div class="d-flex justify-content-between align-items-center wb_news_slide {{sortorder}}">
     <div class="left-panel{{#lightmode}} text-light{{/lightmode}}{{#cssclasses}} {{cssclasses}}{{/cssclasses}}">
-        {{#tags}} <span class="badge badge-success">{{.}}</span>{{/tags}}
+        {{#tags}} <span class="badge bg-success">{{.}}</span>{{/tags}}
         {{#headline}}
             <h1>{{{headline}}}</h1>
         {{/headline}}
@@ -56,17 +56,17 @@
     <div class="right-panel">
         <div class="image-container w-100">
                 {{^dontshowarrows}}
-        <a class="carousel-control-prev position-absolute d-flex align-items-center justify-content-center" href="#wb_news_carousel-{{instanceid}}" role="button" data-slide="prev" style="top: 50%; left: -1.3rem; transform: translateY(-55%); z-index: 10; width: 2.5rem; height: 2.5rem;">
-            <span class="sr-only">{{#str}} previous, local_wb_news {{/str}}</span>
-            <i class="fas fa-chevron-left" aria-hidden="true"></i>
+        <a class="carousel-control-prev position-absolute d-flex align-items-center justify-content-center" href="#wb_news_carousel-{{instanceid}}" role="button" data-bs-slide="prev" style="top: 50%; left: -1.3rem; transform: translateY(-55%); z-index: 10; width: 2.5rem; height: 2.5rem;">
+            <span class="visually-hidden">{{#str}} previous, local_wb_news {{/str}}</span>
+            <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
         </a>
-        <a class="carousel-control-next position-absolute d-flex align-items-center justify-content-center" href="#wb_news_carousel-{{instanceid}}" role="button" data-slide="next" style="top: 50%; right: -1.3rem; transform: translateY(-55%); z-index: 10; width: 2.5rem; height: 2.5rem;">
-            <span class="sr-only">{{#str}} next, local_wb_news {{/str}}</span>
-            <i class="fas fa-chevron-right" aria-hidden="true"></i>
+        <a class="carousel-control-next position-absolute d-flex align-items-center justify-content-center" href="#wb_news_carousel-{{instanceid}}" role="button" data-bs-slide="next" style="top: 50%; right: -1.3rem; transform: translateY(-55%); z-index: 10; width: 2.5rem; height: 2.5rem;">
+            <span class="visually-hidden">{{#str}} next, local_wb_news {{/str}}</span>
+            <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
         </a>
         {{/dontshowarrows}}
             <!-- Trigger for modal -->
-            <a href="#" data-toggle="modal" data-target="#modal-image-{{sortorder}}">
+            <a href="#" data-bs-toggle="modal" data-bs-target="#modal-image-{{sortorder}}">
                 <img src="{{bgimage}}{{headerimage}}" class="img-fluid w-100" aria-label="{{bgimagetext}}{{headerimagetext}}">
             </a>
             {{#imagecaption}}

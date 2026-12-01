@@ -19,17 +19,25 @@
 
     Lexa drawer template.
 
+    This template is a copy of theme_boost_union/templates/theme_boost/drawers.mustache
+    (Boost Union MOODLE_503_STABLE, v5.3-r4). The untouched upstream copy is kept in drawers.mustache.upstream.
+    When upgrading Boost Union, diff the new upstream file against drawers.mustache.upstream and carry the changes over.
+
+    Lexa modifications are marked with 'LEXA' comments:
+    * Landing block region at the top of the page.
+    * Slider position 'before / before' is placed at the very top of the page (above the landing region).
+
     Context variables required for this template:
     * sitename - The name of the site
     * output - The core renderer for the page
     * bodyattributes - attributes for the body tag as a string of html attributes
     * sidepreblocks - HTML for the blocks
     * hasblocks - true if there are blocks on this page
+    * haslandingblocks - true if there are landing blocks on this page
+    * landingblocks - HTML for the landing blocks
     * courseindexopen - true if the nav drawer should be open on page load
     * regionmainsettingsmenu - HTML for the region main settings menu
     * hasregionmainsettingsmenu - There is a region main settings menu on this page.
-    * haslandingblocks - If there are landing blocks.
-    * landingblocks - Landing block markup.
 
     Example context (json):
     {
@@ -43,13 +51,13 @@
         "bodyattributes":"",
         "sidepreblocks": "<h2>Blocks html goes here</h2>",
         "hasblocks":true,
+        "haslandingblocks": false,
+        "landingblocks": "",
         "courseindexopen": true,
         "navdraweropen": false,
         "blockdraweropen": true,
         "regionmainsettingsmenu": "",
         "hasregionmainsettingsmenu": false,
-        "haslandingblocks": false,
-        "landingblocks": "",
         "addblockbutton": ""
     }
 }}
@@ -65,7 +73,11 @@
     * Include theme_boost_union/advertisementtiles template
     * Include theme_boost_union/slider template
     * Added additional block regions (including JS for offcanvas region)
-    * Added smartmenu js to support third level submenus.
+      During this implementation, course_content_header was split into two functions
+        course_content_header_notifications and course_content_header_coursecontent to be able to show the notifications
+        before the blocks in the contentupper region.
+    * Added blockregions JS to support vertical alignment of outside regions. Included alignmentspacers for the outside left and right regions.
+    * Wrapped the header region together with spacers for the outside-left and outside-right regions to align it with the main content.
 }}
 {{> theme_boost/head }}
 
@@ -79,9 +91,8 @@
     {{#courseindex}}
         {{< theme_boost/drawer }}
             {{$id}}theme_boost-drawers-courseindex{{/id}}
-            {{$drawerheadercontent}}
-                {{> theme_boost/courseindexdrawercontrols}}
-            {{/drawerheadercontent}}
+            {{$drawerheading}}{{> theme_boost/courseindexdrawerheading}}{{/drawerheading}}
+            {{$drawercontrols}}{{> theme_boost/courseindexdrawercontrols}}{{/drawercontrols}}
             {{$drawerclasses}}drawer drawer-left {{#courseindexopen}}show{{/courseindexopen}}{{/drawerclasses}}
             {{$drawercontent}}
                 {{{courseindex}}}
@@ -90,6 +101,10 @@
             {{$drawerstate}}show-drawer-left{{/drawerstate}}
             {{$tooltipplacement}}right{{/tooltipplacement}}
             {{$closebuttontext}}{{#str}}closecourseindex, core{{/str}}{{/closebuttontext}}
+            {{$closebuttonicon}}
+                <span class="dir-rtl-hide">{{#pix}} e/sidebar_left, core {{/pix}}</span>
+                <span class="dir-ltr-hide">{{#pix}} e/sidebar_right, core {{/pix}}</span>
+            {{/closebuttonicon}}
         {{/ theme_boost/drawer}}
     {{/courseindex}}
     {{#hasblocks}}
@@ -97,10 +112,10 @@
             {{$id}}theme_boost-drawers-blocks{{/id}}
             {{$drawerclasses}}drawer drawer-right{{#blockdraweropen}} show{{/blockdraweropen}}{{/drawerclasses}}
             {{$drawercontent}}
-                <section class="d-print-none" aria-label="{{#str}}blocks{{/str}}">
+                <div class="d-print-none">
                     {{{ addblockbutton }}}
                     {{{ sidepreblocks }}}
-                </section>
+                </div>
             {{/drawercontent}}
             {{$drawerpreferencename}}drawer-open-block{{/drawerpreferencename}}
             {{$forceopen}}{{#forceblockdraweropen}}1{{/forceblockdraweropen}}{{/forceopen}}
@@ -108,6 +123,10 @@
             {{$tooltipplacement}}left{{/tooltipplacement}}
             {{$drawercloseonresize}}1{{/drawercloseonresize}}
             {{$closebuttontext}}{{#str}}closeblockdrawer, core{{/str}}{{/closebuttontext}}
+            {{$closebuttonicon}}
+                <span class="dir-rtl-hide">{{#pix}} e/sidebar_right, core {{/pix}}</span>
+                <span class="dir-ltr-hide">{{#pix}} e/sidebar_left, core {{/pix}}</span>
+            {{/closebuttonicon}}
         {{/ theme_boost/drawer}}
     {{/hasblocks}}
 
@@ -129,12 +148,14 @@
     {{/userisediting}}
 
     <div id="page" data-region="mainpage" data-usertour="scroller" class="drawers {{#courseindexopen}}show-drawer-left{{/courseindexopen}} {{#blockdraweropen}}show-drawer-right{{/blockdraweropen}} drag-container">
+        {{! LEXA: Slider (position before / before) and landing region at the top of the page. }}
         {{#sliderpositionbeforebefore}}
             {{> theme_boost_union/slider }}
         {{/sliderpositionbeforebefore}}
         {{#haslandingblocks}}
             {{{landingblocks}}}
         {{/haslandingblocks}}
+        {{! LEXA: End. }}
         {{#userisediting}}
             <div id="theme-block-region-offcanvas-editing" class="collapse">
                 <div id="theme-block-region-offcanvas-editing-inner">
@@ -151,15 +172,26 @@
         {{/regions.outsidetop.hasblocks}}
 
         {{#regions.header.hasblocks}}
-            <section id="theme-block-region-header" class="theme-block-region" aria-label="{{#str}}blocks{{/str}}">
-                {{{ regions.header.addblockbutton }}}
-                {{{ regions.header.regionhtml }}}
-            </section>
+            <div class="theme-block-region-header-wrapper {{{maininnerwrapperclass}}} {{{outsideregionsplacement}}}">
+                {{#regions.outsideleft.hasblocks}}
+                    <div class="theme-block-region-outside-left-spacer"></div>
+                {{/regions.outsideleft.hasblocks}}
+                <div class="theme-boost-union-header-main-inner">
+                    <section id="theme-block-region-header" class="theme-block-region" aria-label="{{#str}}blocks{{/str}}">
+                        {{{ regions.header.addblockbutton }}}
+                        {{{ regions.header.regionhtml }}}
+                    </section>
+                </div>
+                {{#regions.outsideright.hasblocks}}
+                    <div class="theme-block-region-outside-right-spacer"></div>
+                {{/regions.outsideright.hasblocks}}
+            </div>
         {{/regions.header.hasblocks}}
 
         <div class="main-inner-wrapper {{{maininnerwrapperclass}}} {{{outsideregionsplacement}}}">
             {{#regions.outsideleft.hasblocks}}
-                <section id="theme-block-region-outside-left" class="theme-block-region" aria-label="{{#str}}blocks{{/str}}">
+                <section id="theme-block-region-outside-left" class="theme-block-region {{#blockregionsdata.outsideregions.verticaloffset}}invisible{{/blockregionsdata.outsideregions.verticaloffset}}" aria-label="{{#str}}blocks{{/str}}">
+                    {{#blockregionsdata.outsideregions.verticaloffset}}<div class="outside-region-alignmentspacer"></div>{{/blockregionsdata.outsideregions.verticaloffset}}
                     {{{ regions.outsideleft.addblockbutton }}}
                     {{{ regions.outsideleft.regionhtml }}}
                  </section>
@@ -170,45 +202,48 @@
                 {{#courseindex}}
                     <div class="drawer-toggler drawer-left-toggle open-nav d-print-none">
                         <button
-                            class="btn icon-no-margin"
+                            class="btn btn-icon icon-size-3"
                             data-toggler="drawers"
                             data-action="toggle"
                             data-target="theme_boost-drawers-courseindex"
-                            data-toggle="tooltip"
-                            data-placement="right"
+                            data-bs-toggle="tooltip"
+                            data-bs-placement="right"
                             title="{{#str}}opendrawerindex, core{{/str}}"
                         >
-                            <span class="sr-only">{{#str}}opendrawerindex, core{{/str}}</span>
-                            {{#pix}} t/index_drawer, moodle {{/pix}}
+                            <span class="visually-hidden">{{#str}}opendrawerindex, core{{/str}}</span>
+                            <span class="dir-rtl-hide">{{#pix}} e/sidebar_left, core {{/pix}}</span>
+                            <span class="dir-ltr-hide">{{#pix}} e/sidebar_right, core {{/pix}}</span>
                         </button>
                     </div>
                 {{/courseindex}}
                 {{#hasblocks}}
-                    <div class="drawer-toggler drawer-right-toggle ml-auto d-print-none">
+                    <div class="drawer-toggler drawer-right-toggle ms-auto d-print-none">
                         <button
-                            class="btn icon-no-margin"
+                            class="btn btn-icon icon-size-3"
                             data-toggler="drawers"
                             data-action="toggle"
                             data-target="theme_boost-drawers-blocks"
-                            data-toggle="tooltip"
-                            data-placement="right"
+                            data-bs-toggle="tooltip"
+                            data-bs-placement="right"
                             title="{{#str}}opendrawerblocks, core{{/str}}"
                         >
-                            <span class="sr-only">{{#str}}opendrawerblocks, core{{/str}}</span>
-                            <span class="dir-rtl-hide">{{#pix}}t/blocks_drawer, core{{/pix}}</span>
-                            <span class="dir-ltr-hide">{{#pix}}t/blocks_drawer_rtl, core{{/pix}}</span>
+                            <span class="visually-hidden">{{#str}}opendrawerblocks, core{{/str}}</span>
+                            <span class="dir-rtl-hide">{{#pix}} e/sidebar_right, core {{/pix}}</span>
+                            <span class="dir-ltr-hide">{{#pix}} e/sidebar_left, core {{/pix}}</span>
                         </button>
                     </div>
                 {{/hasblocks}}
             </div>
             {{> theme_boost_union/javascriptdisabledhint }}
-            {{> theme_boost_union/infobanners }}
+            {{> theme_boost_union/infobannersabove }}
             {{{ output.full_header }}}
+            {{> theme_boost_union/infobannersbelow }}
             {{#secondarymoremenu}}
                 <div class="secondary-navigation d-print-none">
-                    {{> core/moremenu}}
+                    {{> core/secondarymoremenu}}
                 </div>
             {{/secondarymoremenu}}
+            {{{ output.course_content_header_notifications }}}
             {{#regions.contentupper.hasblocks}}
                 <section id="theme-block-region-content-upper" class="theme-block-region" aria-label="{{#str}}blocks{{/str}}">
                     {{{ regions.contentupper.addblockbutton }}}
@@ -222,24 +257,24 @@
                         <div> {{{ regionmainsettingsmenu }}} </div>
                     </div>
                     {{/hasregionmainsettingsmenu}}
-                    <section id="region-main" aria-label="{{#str}}content{{/str}}">
+                    <div id="region-main">
 
                         {{#hasregionmainsettingsmenu}}
                             <div class="region_main_settings_menu_proxy"></div>
                         {{/hasregionmainsettingsmenu}}
-                        {{{ output.course_content_header }}}
+                        {{{ output.course_content_header_coursecontent }}}
                         {{#headercontent}}
                             {{> core/activity_header }}
                         {{/headercontent}}
                         {{#overflow}}
                             <div class="container-fluid tertiary-navigation">
                                 <div class="navitem">
-                                    {{> core/url_select}}
+                                    {{> core/tertiary_navigation_selector}}
                                 </div>
                             </div>
                         {{/overflow}}
                         {{{courserelatedhints}}}
-
+                        {{! LEXA: Slider position before / before moved to the top of the page. }}
                         {{#advtilespositionbefore}}
                             {{> theme_boost_union/advertisementtiles }}
                         {{/advtilespositionbefore}}
@@ -259,7 +294,7 @@
                             {{> theme_boost_union/slider }}
                         {{/sliderpositionafterafter}}
 
-                    </section>
+                    </div>
                 </div>
             </div>
             {{#regions.contentlower.hasblocks}}
@@ -271,7 +306,8 @@
         </div>
 
         {{#regions.outsideright.hasblocks}}
-            <section id="theme-block-region-outside-right" class="theme-block-region" aria-label="{{#str}}blocks{{/str}}">
+            <section id="theme-block-region-outside-right" class="theme-block-region {{#blockregionsdata.outsideregions.verticaloffset}}invisible{{/blockregionsdata.outsideregions.verticaloffset}}" aria-label="{{#str}}blocks{{/str}}">
+                {{#blockregionsdata.outsideregions.verticaloffset}}<div class="outside-region-alignmentspacer"></div>{{/blockregionsdata.outsideregions.verticaloffset}}
                 {{{ regions.outsideright.addblockbutton }}}
                 {{{ regions.outsideright.regionhtml }}}
             </section>
@@ -320,10 +356,19 @@
 </html>
 {{#js}}
 M.util.js_pending('theme_boost/loader');
-require(['theme_boost/loader', 'theme_boost/drawer'{{#regions.offcanvas.hasblocks}},'theme_boost_union/offcanvas'{{/regions.offcanvas.hasblocks}}{{#includesmartmenu}}, 'theme_boost_union/smartmenu'{{/includesmartmenu}}], function(Loader, Drawer{{#regions.offcanvas.hasblocks}},OffCanvas{{/regions.offcanvas.hasblocks}}{{#includesmartmenu}}, SmartMenu{{/includesmartmenu}}) {
+require(['theme_boost/loader', 'theme_boost/drawer'{{#regions.offcanvas.hasblocks}},'theme_boost_union/offcanvas'{{/regions.offcanvas.hasblocks}}{{#includestarredcacheinvalidation}}, 'theme_boost_union/smartmenu_starred_cacheinvalidation'{{/includestarredcacheinvalidation}}{{#blockregionsdata.includeblockregionsamd}}, 'theme_boost_union/blockregions'{{/blockregionsdata.includeblockregionsamd}}], function(Loader, Drawer{{#regions.offcanvas.hasblocks}},OffCanvas{{/regions.offcanvas.hasblocks}}{{#includestarredcacheinvalidation}}, SmartMenuStarredCacheInvalidation{{/includestarredcacheinvalidation}}{{#blockregionsdata.includeblockregionsamd}}, BlockRegions{{/blockregionsdata.includeblockregionsamd}}) {
     Drawer.init();
     M.util.js_complete('theme_boost/loader');
-{{#regions.offcanvas.hasblocks}}OffCanvas.init();{{/regions.offcanvas.hasblocks}}
-{{#includesmartmenu}}SmartMenu.init();{{/includesmartmenu}}
+    {{! All section tags are placed on lines of their own as such standalone lines are removed completely during rendering.
+        This avoids ESLint warnings about too many empty lines or trailing spaces, see Github issues #1107 and #1413. }}
+    {{#regions.offcanvas.hasblocks}}
+    OffCanvas.init();
+    {{/regions.offcanvas.hasblocks}}
+    {{#includestarredcacheinvalidation}}
+    SmartMenuStarredCacheInvalidation.init();
+    {{/includestarredcacheinvalidation}}
+    {{#blockregionsdata.outsideregions.verticaloffset}}
+    BlockRegions.OutsideRegionsVerticalAlignment();
+    {{/blockregionsdata.outsideregions.verticaloffset}}
 });
 {{/js}}

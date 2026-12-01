@@ -25,7 +25,8 @@
 
 namespace theme_lexa;
 
-use moodle_url;
+use core\exception\moodle_exception;
+use core\url;
 
 /**
  * The theme's toolbox.
@@ -62,7 +63,7 @@ class toolbox {
     /**
      * Add the settings to the theme.
      *
-     * @return theme_boost_admin_settingspage_tabs The theme settings.
+     * @return \theme_boost_admin_settingspage_tabs The theme settings.
      */
     public function add_settings() {
         $settings = new \theme_boost_admin_settingspage_tabs('themesettinglexa', get_string('configtabtitle', 'theme_lexa'));
@@ -128,7 +129,7 @@ class toolbox {
                             break;
                         case 1: // URL.
                             try {
-                                $item['itemurl'] = new moodle_url($setting);
+                                $item['itemurl'] = new url($setting);
                                 $item['itemurl'] = $item['itemurl']->out(false);
                             } catch (moodle_exception $exception) {
                                 // We're not actually worried about this, we don't want to mess up the display
@@ -174,7 +175,7 @@ class toolbox {
             $themename = 'lexa';
         }
         if (empty(self::$themeconfigs[$themename])) {
-            self::$themeconfigs[$themename] = \theme_config::load($themename);
+            self::$themeconfigs[$themename] = \core\output\theme_config::load($themename);
         }
 
         $setting = (!empty(self::$themeconfigs[$themename]->settings->$settingname)) ?

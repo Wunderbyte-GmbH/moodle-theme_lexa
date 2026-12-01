@@ -25,60 +25,43 @@
 
 defined('MOODLE_INTERNAL') || die();
 
-global $CFG;
-require_once($CFG->dirroot.'/theme/boost/lib.php');
+/*
+ * How the SCSS of Lexa is composed:
+ *
+ * Moodle core calls the pre / extra SCSS callbacks of all parent themes (Boost, Boost Union) on its own,
+ * passing the Lexa theme config. The Boost Union settings 'scss' and 'scsspre' are replicated into the
+ * Lexa theme config in config.php, so Boost core picks them up. Thus, the Lexa callbacks below must only
+ * add Lexa's own SCSS. Adding the Boost Union pre / extra SCSS here again would add it twice.
+ */
 
 /**
  * Get SCSS to prepend.
  *
- * Not always required in a child theme of Boost but here so we can add our own pre SCSS easily.
- *
- * @param theme_config $theme The theme config object.
+ * @param \core\output\theme_config $theme The theme config object.
  * @return string SCSS.
  */
 function theme_lexa_get_pre_scss($theme) {
-    global $CFG;
-
-    static $boostuniontheme = null;
-    if (empty($boostuniontheme)) {
-        $boostuniontheme = \core\output\theme_config::load('boost_union'); // Needs to be the Boost Union theme so that we get its settings.
-    }
-
-    $scss = '';
-
-    // Prepend pre-scss.
-    if (!empty($boostuniontheme->settings->scsspre)) {
-        $scss .= $boostuniontheme->settings->scsspre;
-    }
-
-    // Pre scss.  Note:  Does not work with themedir.
     // Load first to override defaults in Bootstrap etc.
-    $scss = file_get_contents($CFG->dirroot . '/theme/lexa/scss/lexapre.scss');
-
-    $scss .= theme_boost_union_get_pre_scss($boostuniontheme);
-
-    return $scss;
+    return theme_lexa_get_scss_file('lexapre.scss');
 }
 
 /**
  * Returns the main SCSS content.
  *
- * Not always required in a child theme of Boost but here so we can add our own SCSS easily.
- *
- * @param theme_config $theme The theme config object.
+ * @param \core\output\theme_config $theme The theme config object.
  * @return string SCSS.
  */
 function theme_lexa_get_main_scss_content($theme) {
     global $CFG;
 
-    static $boostuniontheme = null;
-    if (empty($boostuniontheme)) {
-        $boostuniontheme = \core\output\theme_config::load('boost_union'); // Needs to be the Boost Union theme so that we get its settings.
-    }
-    $scss = theme_boost_union_get_main_scss_content($boostuniontheme);
+    require_once($CFG->dirroot . '/theme/boost_union/lib.php');
 
-    // Changed scss.  Note:  Does not work with themedir.
-    $scss .= file_get_contents($CFG->dirroot . '/theme/lexa/scss/lexa.scss');
+    // As a start, get the main SCSS from Boost Union (which includes Boost core's preset).
+    // It needs to be the Boost Union theme config so that its settings are used.
+    $scss = theme_boost_union_get_main_scss_content(\core\output\theme_config::load('boost_union'));
+
+    // Then add Lexa's main SCSS.
+    $scss .= "\n" . theme_lexa_get_scss_file('lexa.scss');
 
     return $scss;
 }
@@ -86,20 +69,44 @@ function theme_lexa_get_main_scss_content($theme) {
 /**
  * Inject additional SCSS.
  *
- * Not always required in a child theme of Boost but here so we can add our own additional SCSS easily.
- *
- * @param theme_config $theme The theme config object.
+ * @param \core\output\theme_config $theme The theme config object.
  * @return string SCSS.
  */
 function theme_lexa_get_extra_scss($theme) {
-    static $boostuniontheme = null;
-    if (empty($boostuniontheme)) {
-        $boostuniontheme = \core\output\theme_config::load('boost_union'); // Needs to be the Boost Union theme so that we get its settings.
+    // Nothing to add here (yet). See the note at the top of this file.
+    return '';
+}
+
+/**
+ * Read a SCSS file of this theme.
+ *
+ * Uses the theme directory as found by core_component, so this works with $CFG->themedir
+ * and with the 'public' directory layout of Moodle 5.1+.
+ *
+ * @param string $filename The file name within the scss directory of this theme.
+ * @return string SCSS.
+ */
+function theme_lexa_get_scss_file(string $filename): string {
+    $themedir = \core\component::get_plugin_directory('theme', 'lexa');
+    $path = $themedir . '/scss/' . $filename;
+    if (!is_readable($path)) {
+        return '';
     }
+    return (string) file_get_contents($path);
+}
 
-    $scss = theme_boost_union_get_extra_scss($boostuniontheme);
+/**
+ * Callback function which allows themes to alter the CSS URLs.
+ * Delegates to Boost Union so that Boost Union flavours work with Lexa as well.
+ *
+ * @param mixed $urls The CSS URLs (passed as reference).
+ */
+function theme_lexa_alter_css_urls(&$urls) {
+    global $CFG;
 
-    $scss .= !empty($boostuniontheme->settings->scss) ? $boostuniontheme->settings->scss : '';
+    require_once($CFG->dirroot . '/theme/boost_union/lib.php');
 
-    return $scss;
+    if (function_exists('theme_boost_union_alter_css_urls')) {
+        theme_boost_union_alter_css_urls($urls);
+    }
 }
