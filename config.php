@@ -25,167 +25,53 @@
 
 defined('MOODLE_INTERNAL') || die;
 
-// Require Boost Union locallib.php.
-require_once($CFG->dirroot . '/theme/boost_union/locallib.php');
+// Let codechecker ignore some sniffs for this file as we do not need a login check here.
+// phpcs:disable moodle.Files.RequireLogin.Missing
 
-$THEME->doctype = 'html5';
+// As a start, inherit the whole theme config from Boost Union (this is the approach of the official
+// Boost Union Child boilerplate). This way, new or changed Boost Union settings (layouts, callbacks, fallback CSS
+// handling, removed primary navigation items, MWP support ...) are picked up automatically after an upgrade.
+// This statement uses require (and not require_once) by purpose to make sure that all Boost Union settings are added
+// to the $THEME object even if the Boost Union config was already included in some other place.
+require($CFG->dirroot . '/theme/boost_union/config.php');
+
+// Then, overwrite only the settings which differ between Boost Union and Lexa.
 $THEME->name = 'lexa';
-$THEME->parents = ['boost', 'boost_union'];
-$THEME->sheets = [''];
-$THEME->editor_sheets = [];
-$THEME->usefallback = true;
-
-$THEME->supportscssoptimisation = false;
-
-$THEME->layouts = [
-    // Most backwards compatible layout without the blocks.
-    'base' => [
-        'file' => 'drawers.php',
-        'regions' => [],
-    ],
-    // Standard layout with blocks.
-    'standard' => [
-        'file' => 'drawers.php',
-        'regions' => theme_boost_union_get_block_regions('standard'),
-        'defaultregion' => 'side-pre',
-    ],
-    // Main course page.
-    'course' => [
-        'file' => 'drawers.php',
-        'regions' => theme_boost_union_get_block_regions('course'),
-        'defaultregion' => 'side-pre',
-        'options' => ['langmenu' => true],
-    ],
-    'coursecategory' => [
-        'file' => 'drawers.php',
-        'regions' => array_merge(theme_boost_union_get_block_regions('coursecategory'), ['landing']),
-        'defaultregion' => 'side-pre',
-    ],
-    // Part of course, typical for modules - default page layout if $cm specified in require_login().
-    'incourse' => [
-        'file' => 'drawers.php',
-        'regions' => theme_boost_union_get_block_regions('incourse'),
-        'defaultregion' => 'side-pre',
-    ],
-    // The site home page.
-    'frontpage' => [
-        'file' => 'drawers.php',
-        'regions' => array_merge(theme_boost_union_get_block_regions('frontpage'), ['landing']),
-        'defaultregion' => 'side-pre',
-        'options' => ['nonavbar' => true],
-    ],
-    // Server administration scripts.
-    'admin' => [
-        'file' => 'drawers.php',
-        'regions' => theme_boost_union_get_block_regions('admin'),
-        'defaultregion' => 'side-pre',
-    ],
-    // My courses page.
-    'mycourses' => [
-        'file' => 'drawers.php',
-        'regions' => ['side-pre'],
-        'defaultregion' => 'side-pre',
-        'options' => ['nonavbar' => true],
-    ],
-    // My dashboard page.
-    'mydashboard' => [
-        'file' => 'drawers.php',
-        'regions' => array_merge(theme_boost_union_get_block_regions('mydashboard'), ['landing']),
-        'defaultregion' => 'side-pre',
-        'options' => ['nonavbar' => true, 'langmenu' => true],
-    ],
-    // My public page.
-    'mypublic' => [
-        'file' => 'drawers.php',
-        'regions' => theme_boost_union_get_block_regions('mypublic'),
-        'defaultregion' => 'side-pre',
-    ],
-    'login' => [
-        'file' => 'login.php',
-        'regions' => [],
-        'options' => ['langmenu' => true],
-    ],
-
-    // Pages that appear in pop-up windows - no navigation, no blocks, no header and bare activity header.
-    'popup' => [
-        'file' => 'columns1.php',
-        'regions' => [],
-        'options' => [
-            'nofooter' => true,
-            'nonavbar' => true,
-            'activityheader' => [
-                'notitle' => true,
-                'nocompletion' => true,
-                'nodescription' => true,
-            ],
-        ],
-    ],
-    // No blocks and minimal footer - used for legacy frame layouts only!
-    'frametop' => [
-        'file' => 'columns1.php',
-        'regions' => [],
-        'options' => [
-            'nofooter' => true,
-            'nocoursefooter' => true,
-            'activityheader' => [
-                'nocompletion' => true,
-            ],
-        ],
-    ],
-    // Embeded pages, like iframe/object embeded in moodleform - it needs as much space as possible.
-    'embedded' => [
-        'file' => 'embedded.php',
-        'regions' => ['side-pre'],
-        'defaultregion' => 'side-pre',
-    ],
-    // Used during upgrade and install, and for the 'This site is undergoing maintenance' message.
-    // This must not have any blocks, links, or API calls that would lead to database or cache interaction.
-    // Please be extremely careful if you are modifying this layout.
-    'maintenance' => [
-        'file' => 'maintenance.php',
-        'regions' => [],
-    ],
-    // Should display the content and basic headers only.
-    'print' => [
-        'file' => 'columns1.php',
-        'regions' => [],
-        'options' => ['nofooter' => true, 'nonavbar' => false, 'noactivityheader' => true],
-    ],
-    // The pagelayout used when a redirection is occuring.
-    'redirect' => [
-        'file' => 'embedded.php',
-        'regions' => [],
-    ],
-    // The pagelayout used for reports.
-    'report' => [
-        'file' => 'drawers.php',
-        'regions' => theme_boost_union_get_block_regions('report'),
-        'defaultregion' => 'side-pre',
-    ],
-    // The pagelayout used for safebrowser and securewindow.
-    'secure' => [
-        'file' => 'secure.php',
-        'regions' => ['side-pre'],
-        'defaultregion' => 'side-pre',
-    ],
-];
-
-$THEME->enable_dock = false;
-$THEME->prescsscallback = 'theme_lexa_get_pre_scss';
-$THEME->scss = function(theme_config $theme) {
+$THEME->parents = ['boost_union', 'boost'];
+$THEME->scss = function ($theme) {
     return theme_lexa_get_main_scss_content($theme);
 };
+$THEME->prescsscallback = 'theme_lexa_get_pre_scss';
 $THEME->extrascsscallback = 'theme_lexa_get_extra_scss';
-$THEME->precompiledcsscallback = 'theme_boost_union_get_precompiled_css';
-$THEME->yuicssmodules = [];
+
+// We need to duplicate the rendererfactory even if it is set to the same value as in Boost Union.
+// The theme_config::get_renderer() method needs it to be directly in the theme_config object.
 $THEME->rendererfactory = 'theme_overridden_renderer_factory';
-$THEME->requiredblocks = '';
-$THEME->addblockposition = BLOCK_ADDBLOCK_POSITION_FLATNAV;
-$THEME->iconsystem = \core\output\icon_system::FONTAWESOME;
-$THEME->haseditswitch = true;
-$THEME->usescourseindex = true;
-$THEME->removedprimarynavitems = explode(',', get_config('theme_boost_union', 'hidenodesprimarynavigation'));
-// By default, all Boost themes do not need their titles displayed.
-$THEME->activityheaderconfig = [
-    'notitle' => true,
-];
+
+// Add the Lexa 'landing' block region to the front page, the course category and the dashboard layouts.
+foreach (['frontpage', 'coursecategory', 'mydashboard'] as $lexalayout) {
+    if (isset($THEME->layouts[$lexalayout]) && !in_array('landing', $THEME->layouts[$lexalayout]['regions'])) {
+        $THEME->layouts[$lexalayout]['regions'][] = 'landing';
+    }
+}
+unset($lexalayout);
+
+// Lastly, replicate some settings from Boost Union at runtime into Lexa's settings.
+// This is necessary if Moodle core code accesses a theme setting at $this->page->theme->settings->*.
+// In this case, the setting must exist in the currently active theme, otherwise it won't be found.
+// During the initial installation, the config table can't be accessed yet.
+if (!during_initial_install()) {
+    // Unaddableblocks - called from blocklib.php.
+    // SCSS - called in theme_boost_get_extra_scss().
+    // SCSSpre - called in theme_boost_get_pre_scss().
+    foreach (['unaddableblocks', 'scss', 'scsspre'] as $lexasetting) {
+        $lexavalue = get_config('theme_boost_union', $lexasetting);
+        if (!empty($lexavalue)) {
+            if (!isset($THEME->settings) || !is_object($THEME->settings)) {
+                $THEME->settings = new stdClass();
+            }
+            $THEME->settings->$lexasetting = $lexavalue;
+        }
+    }
+    unset($lexasetting, $lexavalue);
+}

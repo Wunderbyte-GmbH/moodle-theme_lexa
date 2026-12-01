@@ -33,41 +33,51 @@ use stdClass;
 
 /**
  * Core renderer.
+ *
+ * Only the 'landing' block region is rendered differently from Boost Union / Moodle core.
+ * Everything else is delegated to the parent implementation so that upstream fixes are picked up automatically.
  */
 class core_renderer extends \theme_boost_union\output\core_renderer {
+    /** @var string The name of the Lexa landing block region. */
+    const LANDING_REGION = 'landing';
+
     /**
      * Returns the CSS classes to apply to the body tag.
      *
-     * @since Moodle 2.5.1 2.6
+     * Modifications compared to the parent function:
+     * * Remove the 'limitedwidth' class on the frontpage.
+     *
      * @param array $additionalclasses Any additional classes to apply.
      * @return string
      */
     public function body_css_classes(array $additionalclasses = []) {
+        $classes = parent::body_css_classes($additionalclasses);
         if ($this->page->pagelayout == 'frontpage') {
-            $bodyclasses = str_replace('limitedwidth', '', $this->page->bodyclasses);
-        } else {
-            $bodyclasses = $this->page->bodyclasses;
+            $classes = implode(' ', array_filter(
+                explode(' ', $classes),
+                fn($class) => $class !== '' && $class !== 'limitedwidth'
+            ));
         }
-        return $bodyclasses . ' ' . implode(' ', $additionalclasses);
+        return $classes;
     }
 
     /**
-     * Return the site's logo URL, if any.
+     * Return the site's logo URL.
      *
      * @param int $maxwidth The maximum width, or null when the maximum width does not matter.
      * @param int $maxheight The maximum height, or null when the maximum height does not matter.
-     * @return moodle_url|false
+     * @return \core\url|false
      */
     public function get_logo_url($maxwidth = null, $maxheight = 200) {
         return $this->image_url('Lexa_logo', 'theme_lexa');
     }
 
     /**
-     * Return the site's compact logo URL, if any.
+     * Return the site's compact logo URL.
      *
      * @param int $maxwidth The maximum width, or null when the maximum width does not matter.
      * @param int $maxheight The maximum height, or null when the maximum height does not matter.
-     * @return moodle_url|false
+     * @return \core\url|false
      */
     public function get_compact_logo_url($maxwidth = 300, $maxheight = 300) {
         return $this->image_url('Lexa_logo', 'theme_lexa');
@@ -76,7 +86,9 @@ class core_renderer extends \theme_boost_union\output\core_renderer {
     /**
      * Get the HTML for blocks in the given region.
      *
-     * @since Moodle 2.5.1 2.6
+     * Modifications compared to the parent function:
+     * * In editing mode, add the region name as title above the region (as there are many regions in Boost Union).
+     *
      * @param string $region The region to get HTML for.
      * @param array $classes Wrapping tag classes.
      * @param string $tag Wrapping tag.
@@ -84,95 +96,71 @@ class core_renderer extends \theme_boost_union\output\core_renderer {
      * @return string HTML.
      */
     public function blocks($region, $classes = [], $tag = 'aside', $fakeblocksonly = false) {
-        $displayregion = $this->page->apply_theme_region_manipulations($region);
-        $classes = (array)$classes;
-        $classes[] = 'block-region';
-        $attributes = [
-            'id' => 'block-region-'.preg_replace('#[^a-zA-Z0-9_\-]+#', '-', $displayregion),
-            'class' => join(' ', $classes),
-            'data-blockregion' => $displayregion,
-            'data-droptarget' => '1',
-        ];
-        $editing = $this->page->user_is_editing();
-        $content = '';
+        $html = parent::blocks($region, $classes, $tag, $fakeblocksonly);
 
-        if ($editing) {
-            $content .= $this->block_region_title($displayregion);
+        if ($this->page->user_is_editing()) {
+            // Inject the title directly after the opening tag of the region.
+            $displayregion = $this->page->apply_theme_region_manipulations($region);
+            $title = $this->block_region_title($displayregion);
+            $pos = strpos($html, '>');
+            if ($title !== '' && $pos !== false) {
+                $html = substr($html, 0, $pos + 1) . $title . substr($html, $pos + 1);
+            }
         }
 
-        if ($this->page->blocks->region_has_content($displayregion, $this)) {
-            $content .= html_writer::tag('h2', get_string('blocks'), ['class' => 'sr-only']) .
-                $this->blocks_for_region($displayregion, $fakeblocksonly);
-        } else {
-            $content .= html_writer::tag('h2', get_string('blocks'), ['class' => 'sr-only']);
-        }
-        return html_writer::tag($tag, $content, $attributes);
+        return $html;
     }
 
     /**
      * Get the HTML for block title in the given region.
      *
      * @param string $region The region to get HTML for.
-     *
      * @return string HTML.
      */
     protected function block_region_title($region) {
+        $stringmanager = get_string_manager();
+        if ($stringmanager->string_exists('region-' . $region, 'theme_lexa')) {
+            $title = get_string('region-' . $region, 'theme_lexa');
+        } else if ($stringmanager->string_exists('region-' . $region, 'theme_boost_union')) {
+            $title = get_string('region-' . $region, 'theme_boost_union');
+        } else {
+            return '';
+        }
+
         return html_writer::tag(
             'p',
-            get_string('region-' . $region, 'theme_lexa'),
-            ['class' => 'block-region-title col-12 text-center font-italic font-weight-bold']
+            $title,
+            ['class' => 'block-region-title col-12 text-center fst-italic fw-bold']
         );
     }
 
     /**
      * Output all the blocks in a particular region.
      *
+     * Modifications compared to the parent function:
+     * * Blocks in the landing region are rendered without title and chrome when not editing.
+     *
      * @param string $region the name of a region on this page.
      * @param boolean $fakeblocksonly Output fake block only.
      * @return string the HTML to be output.
      */
     public function blocks_for_region($region, $fakeblocksonly = false) {
-        $blockcontents = $this->page->blocks->get_content_for_region($region, $this);
-        $lastblock = null;
-        $zones = [];
-        foreach ($blockcontents as $bc) {
-            if ($bc instanceof block_contents) {
-                $zones[] = $bc->title;
-            }
+        if ($region !== self::LANDING_REGION || $this->page->user_is_editing()) {
+            return parent::blocks_for_region($region, $fakeblocksonly);
         }
-        $output = '';
-        $notediting = !$this->page->user_is_editing();
 
+        $blockcontents = $this->page->blocks->get_content_for_region($region, $this);
+        $output = '';
         foreach ($blockcontents as $bc) {
             if ($bc instanceof block_contents) {
                 if ($fakeblocksonly && !$bc->is_fake()) {
                     // Skip rendering real blocks if we only want to show fake blocks.
                     continue;
                 }
-                if (!empty($bcadditionalclasses)) {
-                    $bc->attributes['class'] .= ' '.$bcadditionalclasses;
-                }
-                if (($notediting) && ($region == 'landing')) {
-                    preg_match('/\[(.*?)\]/', $bc->title, $matches);
-                    if (isset($matches[1])) {
-                        $bc->attributes['class'] .= ' '.$matches[1];
-                    }
-                    $output .= html_writer::tag('div',
-                        $this->block(
-                            $bc,
-                            $region,
-                            ['notitle' => true, 'landingblock' => true]
-                        ),
-                        ['class' => 'landingblock']
-                    );
-                } else {
-                    $output .= $this->block($bc, $region);
-                }
-                $lastblock = $bc->title;
+                $output .= html_writer::div($this->landing_block($bc), 'landingblock');
             } else if ($bc instanceof block_move_target) {
-                if (!$fakeblocksonly) {
-                    $output .= $this->block_move_target($bc, $zones, $lastblock, $region);
-                }
+                // Block move targets are only used in editing mode, which is handled by the parent.
+                continue;
             } else {
                 throw new coding_exception('Unexpected type of thing (' . get_class($bc) . ') found in list of block contents.');
             }
@@ -181,47 +169,38 @@ class core_renderer extends \theme_boost_union\output\core_renderer {
     }
 
     /**
-     * Prints a nice side block with an optional header.
+     * Render a block of the landing region.
      *
-     * @param block_contents $bc HTML for the content
-     * @param string $region the region the block is appearing in.
+     * A block title of the form 'Some title [cssclass1 cssclass2]' adds the classes in the brackets to the block.
+     *
+     * @param block_contents $bc The block contents.
      * @return string the HTML to be output.
      */
-    public function block(block_contents $bc, $region, $blockoptions = []) {
+    protected function landing_block(block_contents $bc): string {
         $bc = clone($bc); // Avoid messing up the object passed in.
-        if (empty($bc->blockinstanceid) || !strip_tags($bc->title)) {
-            $bc->collapsible = block_contents::NOT_HIDEABLE;
+
+        $class = $bc->attributes['class'] ?? '';
+        if (preg_match('/\[(.*?)\]/', (string) $bc->title, $matches)) {
+            $class .= ' ' . s(trim($matches[1]));
         }
 
         $id = !empty($bc->attributes['id']) ? $bc->attributes['id'] : uniqid('block-');
         $context = new stdClass();
         $context->skipid = $bc->skipid;
         $context->blockinstanceid = $bc->blockinstanceid ?: uniqid('fakeid-');
-        $context->dockable = $bc->dockable;
         $context->id = $id;
         $context->hidden = $bc->collapsible == block_contents::HIDDEN;
-        $context->skiptitle = strip_tags($bc->title);
+        // The title itself is not displayed, but used for the skip link and the aria label (without the class brackets).
+        $context->skiptitle = trim(preg_replace('/\[.*?\]/', '', strip_tags((string) $bc->title)));
         $context->showskiplink = !empty($context->skiptitle);
-        $context->arialabel = $bc->arialabel;
-        $context->ariarole = !empty($bc->attributes['role']) ? $bc->attributes['role'] : 'complementary';
-        $context->class = $bc->attributes['class'];
-        $context->type = $bc->attributes['data-block'];
-        if (empty($blockoptions['notitle'])) {
-            $context->title = $bc->title;
-        }
+        $context->arialabel = $bc->arialabel ?: $context->skiptitle;
+        $context->ariarole = !empty($bc->attributes['role']) ? $bc->attributes['role'] : '';
+        $context->class = $class;
+        $context->type = $bc->attributes['data-block'] ?? '';
         $context->content = $bc->content;
         $context->annotation = $bc->annotation;
         $context->footer = $bc->footer;
-        $context->hascontrols = !empty($bc->controls);
-        if ($context->hascontrols) {
-            $context->controls = $this->block_controls($bc->controls, $id);
-        }
 
-        if (!empty($blockoptions['landingblock'])) {
-            $template = 'theme_lexa/landing_block';
-        } else {
-            $template = 'core/block';
-        }
-        return $this->render_from_template($template, $context);
+        return $this->render_from_template('theme_lexa/landing_block', $context);
     }
 }

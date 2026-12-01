@@ -1,6 +1,19 @@
 Version Information
 ===================
 
+Version 503.0.1
+---------------
+1. Moodle 5.3 and Boost Union v5.3-r4 (MOODLE_503_STABLE) support.
+2. config.php inherits the Boost Union config (Boost Union Child approach) instead of duplicating it.
+3. Fixed theme_lexa_get_pre_scss() discarding the Boost Union Pre SCSS setting and the Boost Union SCSS being added twice.
+4. Boost Union flavours now work with Lexa (alter_css_urls callback).
+5. User menu no longer copies core code: fixes the user_get_user_navigation_info() deprecation (MDL-82650).
+6. Renderer delegates to Boost Union for all regions but 'landing' (keeps region edit capability checks and core a11y).
+7. Layout and drawers / user menu templates re-synced with Boost Union 503, upstream copies kept as '.upstream'.
+8. Bootstrap 5 and Font Awesome 6 classes / data attributes in all templates (Bootstrap 4 compatibility ends in Moodle 6.0).
+9. Fixed myprofile renderer losing the data-profile-block attribute and a missing space when a category has classes.
+10. CI for Moodle 5.3 with PHPUnit and Behat smoke tests.
+
 Version 405.0.1
 ---------------
 1. Minimal theme with the parent of Boost Union.

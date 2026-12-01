@@ -15,15 +15,17 @@
     along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 }}
 {{!
-    @template theme_lexa/core/user_menu
+    @template core/user_menu
 
-    Action link template.
+    User menu template.
 
     Context variables required for this template:
-    * unauthenticateduseruser - (Optional) Items to be displayed if an an unautheticated user is accessing the site
+    * unauthenticateduser - (Optional) Items to be displayed if an an unautheticated user is accessing the site
+        * guest - True if the user is the guest user.
         * content - The content to be displayed in the header.
         * url - The login url
-    * items - Array of user menu items used in user_action_menu_items. Required if the above not provided.
+    * items - Array of user menu items used in user_action_menu_items. For not logged in users these are the
+      custom user menu items (see theme_lexa\output\navigation\primary).
     * metadata - Array of additional metadata to be displayed in the dropdown button.
     * avatardata - Array of avatars to be displayed. Usually only the current user's avatar. If viewing as another user,
         includes that user's avatar.
@@ -54,22 +56,24 @@
     }
 }}
 {{!
-    This template is a modified version of theme_boost_union/core/user_menu
+    This template is a copy of theme_boost_union/templates/core/user_menu.mustache (Boost Union MOODLE_503_STABLE, v5.3-r4).
+    The untouched upstream copy is kept in user_menu.mustache.upstream.
 
-    Modifications compared to the original template:
-    * Include submenus custom return id, helps to get back to the submenus parent from third level child.
-    * Add icon support to items.
-    * Add user full name at the top of the user menu.
+    Lexa modifications are marked with 'LEXA' comments:
+    * The menu is always rendered as an off-canvas dropdown panel (opened by the hamburger icon from
+      theme_lexa/core/user_menu_metadata), also for guests and not logged in users. For those users, the panel contains the
+      custom user menu items, the 'logged in as guest' hint and the login link.
+    * The first name of the user is not displayed next to the toggle.
 }}
 <div class="usermenu lexausermenu">
     <div class="dropdown show">
-        <a href="#" role="button" id="user-menu-toggle" data-toggle="dropdown" aria-label="{{#str}}usermenu{{/str}}"
+        <a href="#" role="button" id="user-menu-toggle" data-bs-toggle="dropdown" aria-label="{{#str}}usermenu{{/str}}"
            aria-haspopup="true" aria-controls="user-action-menu" class="btn dropdown-toggle">
-           <span class="userbutton">
+            <span class="userbutton">
                 {{> core/user_menu_metadata }}
             </span>
         </a>
-        <div id="user-action-menu" class="dropdown-menu dropdown-menu-right">
+        <div id="user-action-menu" class="dropdown-menu dropdown-menu-end">
             <div id="usermenu-carousel" class="carousel slide" data-touch="false" data-interval="false" data-keyboard="false">
                 <div class="carousel-inner">
                     <div id="carousel-item-main" class="carousel-item active" role="menu" tabindex="-1" aria-label="{{#str}}user{{/str}}">
@@ -81,6 +85,7 @@
                             <div class="dropdown-divider"></div>
                         {{/showfullnameinusermenu}}
                         {{> core/user_action_menu_items }}
+                        {{! LEXA: Guest hint and login link inside the panel. }}
                         {{#unauthenticateduser}}
                             {{#guest}}
                                 <span class="loggedinasguest">{{#str}} loggedinasguest, core {{/str}}</span>
@@ -89,20 +94,39 @@
                                 <a href="{{url}}" class="dropdown-item" role="menuitem" tabindex="-1">{{#str}} login, core {{/str}}</a>
                             {{/url}}
                         {{/unauthenticateduser}}
+                        {{! LEXA: End. }}
                     </div>
                     {{#submenus}}
                         <div id="carousel-item-{{id}}" role="menu" class="carousel-item submenu" tabindex="-1" aria-label="{{title}}">
                             <div class="d-flex flex-column h-100">
+                                {{#includesmartmenu}}
+                                {{! Make submenu headers fully clickable. }}
                                 <div class="header">
-                                    <button type="button" class="btn btn-icon carousel-navigation-link text-decoration-none text-body" data-carousel-target-id="carousel-item-{{#returnid}}{{returnid}}{{/returnid}}{{^returnid}}main{{/returnid}}" aria-label="{{#str}}usermenugoback{{/str}}">
+                                    <a href="#" class="carousel-navigation-link text-decoration-none text-body" data-carousel-target-id="carousel-item-{{#returnid}}{{returnid}}{{/returnid}}{{^returnid}}main{{/returnid}}"
+                                        aria-label="{{#str}}usermenugoback{{/str}}">
+                                        <button type="button" class="btn btn-icon text-decoration-none text-body">
+                                            <span class="dir-rtl-hide">{{#pix}}i/arrow-left{{/pix}}</span>
+                                            <span class="dir-ltr-hide">{{#pix}}i/arrow-right{{/pix}}</span>
+                                        </button>
+                                        <span class="ps-2" id="carousel-item-title-{{id}}">{{#text}}{{{text}}}{{/text}}{{^text}}{{title}}{{/text}}</span>
+                                    </a>
+                                </div>
+                                {{/includesmartmenu}}
+                                {{^includesmartmenu}}
+                                <div class="header">
+                                    <button type="button" class="btn btn-icon carousel-navigation-link text-decoration-none text-body" data-carousel-target-id="carousel-item-main" aria-label="{{#str}}usermenugoback{{/str}}">
                                         <span class="dir-rtl-hide">{{#pix}}i/arrow-left{{/pix}}</span>
                                         <span class="dir-ltr-hide">{{#pix}}i/arrow-right{{/pix}}</span>
                                     </button>
-                                    <span class="ps-2" id="carousel-item-title-{{id}}">{{#text}}{{{text}}}{{/text}}{{^text}}{{title}}{{/text}}</span>
+                                    <span class="ps-2" id="carousel-item-title-{{id}}">{{title}}</span>
                                 </div>
+                                {{/includesmartmenu}}
                                 <div class="dropdown-divider"></div>
                                 <div class="items h-100 overflow-auto" role="menu" aria-labelledby="carousel-item-title-{{id}}">
+                                    {{#helpicon}}<div class="menu-helpicon">{{{helpicon}}}</div>{{/helpicon}}
+                                    {{#abovehelptext}}{{#helptext}}<div class="menu-description">{{{helptext}}}</div>{{/helptext}}{{/abovehelptext}}
                                     {{> core/user_action_menu_submenu_items }}
+                                    {{#belowhelptext}}{{#helptext}}<div class="menu-description">{{{helptext}}}</div>{{/helptext}}{{/belowhelptext}}
                                 </div>
                             </div>
                         </div>
@@ -113,7 +137,9 @@
     </div>
 </div>
 {{#js}}
-    require(['core/usermenu'], function(UserMenu) {
+    require(['core/usermenu', 'theme_boost_union/smartmenu_usermenu'], function(UserMenu, SmartMenuUserMenu) {
         UserMenu.init();
+        // Must be initialized after core/usermenu, see the module for details.
+        SmartMenuUserMenu.init();
     });
 {{/js}}
