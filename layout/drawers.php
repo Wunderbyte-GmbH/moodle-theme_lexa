@@ -132,6 +132,11 @@ $haslandingblocks = (strpos($landingblockshtml, 'data-block=') !== false || !emp
 
 $forceblockdraweropen = $OUTPUT->firstview_fakeblocks();
 
+// Core sets no page title on category pages.
+if ($PAGE->pagetype == 'course-index-category' && trim($PAGE->title) === '') {
+    $PAGE->set_title($PAGE->category ? $PAGE->category->name : get_string('coursecategories'));
+}
+
 $notcoursecategorypage = ($PAGE->pagetype != 'course-index-category');
 $siteindexsecondarynav = true;
 if ($PAGE->pagetype == 'site-index') {
