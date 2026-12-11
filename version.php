@@ -25,13 +25,13 @@
 
 defined('MOODLE_INTERNAL') || die;
 
-$plugin->version = 2025061800;
-$plugin->requires = 2024100700.00; // 4.5 (Build: 20241007).
-$plugin->supported = [405, 405];
+$plugin->version = 2026120100;
+$plugin->requires = 2026100500.00; // 5.3 (Build: 20261005).
+$plugin->supported = [503, 503];
 $plugin->component = 'theme_lexa';
 $plugin->maturity = MATURITY_ALPHA;
-$plugin->release = '405.0.1';
+$plugin->release = '503.0.1';
 $plugin->dependencies = [
-    'theme_boost'  => 2024100700, // M4.5.
-    'theme_boost_union'  => 2024100701, // v4.5-r2.
+    'theme_boost'  => 2026100500, // M5.3.
+    'theme_boost_union'  => 2026100505, // v5.3-r4 - layout/drawers.php and templates are synced against this release.
 ];
